@@ -1,0 +1,38 @@
+# XcodeGen 配置：`brew install xcodegen && xcodegen generate` 后可得到 OrbitOne.xcodeproj
+# 也可直接 `open Package.swift`，或用 ./build.sh（只依赖 Command Line Tools）。
+name: OrbitOne
+options:
+  bundleIdPrefix: com.lichang
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_OPTIMIZATION_LEVEL: "-O"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Automatic
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  OrbitOne:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_NAME: OrbitOne
+        PRODUCT_BUNDLE_IDENTIFIER: com.lichang.orbitone
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: CoreImage.framework
+      - sdk: ServiceManagement.framework
