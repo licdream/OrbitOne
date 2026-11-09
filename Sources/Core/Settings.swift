@@ -254,9 +254,11 @@ final class Settings {
     /// 长按阈值的可调范围（毫秒）
     static let minThreshold: Double = 60
     static let maxThreshold: Double = 400
+    /// 长按阈值的默认值，「恢复」按钮回到这里
+    static let defaultThreshold: Double = 170
 
     /// 长按阈值（毫秒）：按住多久才算触发。越小越灵敏，也越容易误触。
-    var longPressThreshold: Double = 170 {
+    var longPressThreshold: Double = Settings.defaultThreshold {
         didSet {
             longPressThreshold = min(max(longPressThreshold, Self.minThreshold), Self.maxThreshold)
             defaults.set(longPressThreshold, forKey: Key.longPressThreshold)
@@ -337,7 +339,7 @@ final class Settings {
         let threshold = defaults.double(forKey: Key.longPressThreshold)
         longPressThreshold = threshold > 0
             ? min(max(threshold, Self.minThreshold), Self.maxThreshold)
-            : 170
+            : Self.defaultThreshold
     }
 
     private func broadcast() {

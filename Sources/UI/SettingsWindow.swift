@@ -195,6 +195,10 @@ final class SettingsWindowController: NSWindowController {
         action: nil
     )
     private let innerLabel = NSTextField(labelWithString: "")
+    /// 三个拖拽项各自的「恢复默认」按钮
+    private let speedResetButton = NSButton(title: "", target: nil, action: nil)
+    private let outerResetButton = NSButton(title: "", target: nil, action: nil)
+    private let innerResetButton = NSButton(title: "", target: nil, action: nil)
     private let thicknessLabel = NSTextField(labelWithString: "")
     private let launchCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let doublePressCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
@@ -281,6 +285,31 @@ final class SettingsWindowController: NSWindowController {
         thicknessLabel.font = NSFont.systemFont(ofSize: 10)
         thicknessLabel.textColor = .tertiaryLabelColor
 
+        configureResetButton(
+            speedResetButton,
+            action: #selector(resetSpeed),
+            toolTip: L10n.t(
+                "恢复默认 \(Int(Settings.defaultThreshold)) ms",
+                "Reset to \(Int(Settings.defaultThreshold)) ms"
+            )
+        )
+        configureResetButton(
+            outerResetButton,
+            action: #selector(resetOuterDiameter),
+            toolTip: L10n.t(
+                "恢复默认 \(Int(RingSizer.defaultOuterRadius * 2)) pt",
+                "Reset to \(Int(RingSizer.defaultOuterRadius * 2)) pt"
+            )
+        )
+        configureResetButton(
+            innerResetButton,
+            action: #selector(resetInnerDiameter),
+            toolTip: L10n.t(
+                "恢复默认 \(Int(RingSizer.defaultInnerRadius * 2)) pt",
+                "Reset to \(Int(RingSizer.defaultInnerRadius * 2)) pt"
+            )
+        )
+
         doublePressCheckbox.title = L10n.t(
             "快按两次并按住才触发（防误触）",
             "Require double-tap and hold"
@@ -309,10 +338,10 @@ final class SettingsWindowController: NSWindowController {
             [label(" "), doublePressCheckbox],
             [label(L10n.t("组合键", "Combo")), triggerRecorder],
             [label(L10n.t("关闭方式", "Close ring")), closeModePopup],
-            [label(L10n.t("触发速度", "Hold time")), sliderRow(speedSlider, speedLabel)],
+            [label(L10n.t("触发速度", "Hold time")), sliderRow(speedSlider, speedLabel, speedResetButton)],
             [label(L10n.t("显示数量", "Sectors")), itemsPopup],
-            [label(L10n.t("外直径", "Outer diameter")), sliderRow(outerSlider, outerLabel)],
-            [label(L10n.t("内直径", "Inner diameter")), sliderRow(innerSlider, innerLabel)],
+            [label(L10n.t("外直径", "Outer diameter")), sliderRow(outerSlider, outerLabel, outerResetButton)],
+            [label(L10n.t("内直径", "Inner diameter")), sliderRow(innerSlider, innerLabel, innerResetButton)],
             [label(" "), thicknessLabel],
             [label(" "), launchCheckbox],
             [label(L10n.t("辅助功能权限", "Accessibility")), permissionRow(permissionButton)]
@@ -320,6 +349,8 @@ final class SettingsWindowController: NSWindowController {
         comboRow = grid.row(at: 2)
         grid.rowSpacing = 14
         grid.columnSpacing = 12
+        // 固定标签列，剩余宽度全给右侧控件：否则多余空间会被两列平分，滑块被压短
+        grid.column(at: 0).width = 112
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .fill
         grid.translatesAutoresizingMaskIntoConstraints = false
@@ -329,7 +360,7 @@ final class SettingsWindowController: NSWindowController {
         NSLayoutConstraint.activate([
             grid.centerXAnchor.constraint(equalTo: wrapper.centerXAnchor),
             grid.centerYAnchor.constraint(equalTo: wrapper.centerYAnchor, constant: -16),
-            grid.widthAnchor.constraint(equalToConstant: 460)
+            grid.widthAnchor.constraint(equalToConstant: 520)
         ])
         return wrapper
     }
@@ -389,13 +420,27 @@ final class SettingsWindowController: NSWindowController {
         return field
     }
 
-    private func sliderRow(_ slider: NSSlider, _ valueLabel: NSTextField) -> NSView {
-        let stack = NSStackView(views: [slider, valueLabel])
+    /// 滑块行：滑块 + 数值 + 「恢复」按钮
+    private func sliderRow(_ slider: NSSlider, _ valueLabel: NSTextField, _ resetButton: NSButton) -> NSView {
+        let stack = NSStackView(views: [slider, valueLabel, resetButton])
         stack.orientation = .horizontal
         stack.spacing = 10
         valueLabel.widthAnchor.constraint(equalToConstant: 70).isActive = true
         valueLabel.alignment = .right
         return stack
+    }
+
+    /// 拖拽项的「恢复」按钮：小号圆角，工具提示写清目标值
+    private func configureResetButton(_ button: NSButton, action: Selector, toolTip: String) {
+        button.title = L10n.t("恢复", "Reset")
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.font = NSFont.systemFont(ofSize: 11)
+        button.target = self
+        button.action = action
+        button.toolTip = toolTip
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
 
     private func permissionRow(_ button: NSButton) -> NSView {
@@ -458,6 +503,7 @@ final class SettingsWindowController: NSWindowController {
         }
         speedSlider.doubleValue = settings.longPressThreshold
         speedLabel.stringValue = "\(Int(settings.longPressThreshold)) ms"
+        speedResetButton.isEnabled = abs(settings.longPressThreshold - Settings.defaultThreshold) > 0.5
         launchCheckbox.state = LaunchAtLogin.isEnabled ? .on : .off
         permissionLabel.stringValue = Accessibility.isTrusted
             ? L10n.t("已授权", "Granted")
@@ -519,6 +565,12 @@ final class SettingsWindowController: NSWindowController {
     @objc private func speedChanged() {
         Settings.shared.longPressThreshold = speedSlider.doubleValue
         speedLabel.stringValue = "\(Int(Settings.shared.longPressThreshold)) ms"
+        speedResetButton.isEnabled = abs(Settings.shared.longPressThreshold - Settings.defaultThreshold) > 0.5
+    }
+
+    @objc private func resetSpeed() {
+        Settings.shared.longPressThreshold = Settings.defaultThreshold
+        refresh()
     }
 
     @objc private func closeBehaviorChanged() {
@@ -544,6 +596,17 @@ final class SettingsWindowController: NSWindowController {
         applySizeChange()
     }
 
+    /// 只恢复自己这一项；两个半径互相约束，必要时由 Settings 推出另一边
+    @objc private func resetOuterDiameter() {
+        Settings.shared.outerRadius = RingSizer.defaultOuterRadius
+        applySizeChange()
+    }
+
+    @objc private func resetInnerDiameter() {
+        Settings.shared.innerRadius = RingSizer.defaultInnerRadius
+        applySizeChange()
+    }
+
     /// 两个半径互相约束，拖一个可能改动另一个，所以统一从 Settings 回读
     private func applySizeChange() {
         syncSizeControls()
@@ -561,6 +624,8 @@ final class SettingsWindowController: NSWindowController {
             "环壁厚度 \(Int(settings.ringThickness)) pt",
             "Wall thickness \(Int(settings.ringThickness)) pt"
         )
+        outerResetButton.isEnabled = abs(settings.outerRadius - RingSizer.defaultOuterRadius) > 0.5
+        innerResetButton.isEnabled = abs(settings.innerRadius - RingSizer.defaultInnerRadius) > 0.5
     }
 
     @objc private func doublePressChanged() {
