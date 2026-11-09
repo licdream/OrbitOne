@@ -13,10 +13,19 @@
 import AppKit
 
 final class TriggerRecorderView: NSView {
-    /// 录制完成时回调（至少一个修饰键）
-    var onChange: ((CGEventFlags) -> Void)?
+    /// 录制完成时回调：修饰键集合 + 可选的普通按键
+    var onChange: ((CGEventFlags, UInt16?, String?) -> Void)?
 
     var combo: CGEventFlags = TriggerModifier.defaultCustomFlags {
+        didSet { needsDisplay = true }
+    }
+
+    /// 组合里的普通按键（nil = 纯修饰键）
+    var keyCode: UInt16? {
+        didSet { needsDisplay = true }
+    }
+
+    var keyLabel: String? {
         didSet { needsDisplay = true }
     }
 
@@ -30,6 +39,9 @@ final class TriggerRecorderView: NSView {
 
     /// 录制中实时按住的组合
     private var liveFlags: CGEventFlags = []
+
+    /// 录制中刚按下的普通键
+    private var liveKeyLabel: String?
 
     private var notice: String? {
         didSet { needsDisplay = true }
@@ -78,13 +90,16 @@ final class TriggerRecorderView: NSView {
         if isRecording {
             if let notice {
                 (text, color) = (notice, .systemOrange)
-            } else if liveFlags.isEmpty {
-                (text, color) = (L10n.t("请按下修饰键…", "Press modifier keys…"), .controlAccentColor)
+            } else if liveFlags.isEmpty && liveKeyLabel == nil {
+                (text, color) = (L10n.t("按下组合键…", "Press a combo…"), .controlAccentColor)
             } else {
-                (text, color) = (TriggerModifier.symbols(for: liveFlags), .controlAccentColor)
+                (text, color) = (
+                    TriggerModifier.symbols(for: liveFlags) + (liveKeyLabel ?? ""),
+                    .controlAccentColor
+                )
             }
         } else {
-            let symbol = TriggerModifier.symbols(for: combo)
+            let symbol = TriggerModifier.symbols(for: combo) + (keyLabel ?? "")
             (text, color) = symbol.isEmpty
                 ? (L10n.t("点击录制", "Click to record"), .secondaryLabelColor)
                 : (symbol, .labelColor)
@@ -107,6 +122,7 @@ final class TriggerRecorderView: NSView {
         window?.makeFirstResponder(self)
         notice = nil
         liveFlags = []
+        liveKeyLabel = nil
         isRecording = true
     }
 
@@ -118,9 +134,9 @@ final class TriggerRecorderView: NSView {
 
         let current = event.modifierFlags.intersection(TriggerModifier.matchFlags)
         if current.isEmpty {
-            // 全部松开：以「松开前按住的那套组合」完成录制
-            if !liveFlags.isEmpty {
-                finish(with: liveFlags)
+            // 全部松开：以「松开前按住的那套修饰键」完成录制（不按键时的纯修饰键组合）
+            if !liveFlags.isEmpty, liveKeyLabel == nil {
+                finish(with: liveFlags, keyCode: nil, keyLabel: nil)
             }
         } else {
             liveFlags = CGEventFlags(rawValue: UInt64(current.rawValue))
@@ -139,8 +155,22 @@ final class TriggerRecorderView: NSView {
             cancel()
             return
         }
-        // 触发键只能是修饰键组合，字母键会让「按住」变得含糊
-        notice = L10n.t("只支持修饰键组合", "Modifiers only")
+
+        // 普通键必须配至少一个修饰键，否则会与日常输入冲突
+        let current = event.modifierFlags.intersection(TriggerModifier.matchFlags)
+        guard !current.isEmpty else {
+            notice = L10n.t("需要至少一个修饰键", "Needs a modifier")
+            return
+        }
+
+        let label = KeyShortcut.keyLabel(for: event)
+        guard !label.isEmpty else { return }
+
+        let flags = CGEventFlags(rawValue: UInt64(current.rawValue))
+            .intersection(TriggerModifier.modifierMask)
+        liveFlags = flags
+        liveKeyLabel = label
+        finish(with: flags, keyCode: event.keyCode, keyLabel: label)
     }
 
     override func resignFirstResponder() -> Bool {
@@ -148,18 +178,22 @@ final class TriggerRecorderView: NSView {
         return super.resignFirstResponder()
     }
 
-    private func finish(with flags: CGEventFlags) {
+    private func finish(with flags: CGEventFlags, keyCode: UInt16?, keyLabel: String?) {
         isRecording = false
         liveFlags = []
+        liveKeyLabel = nil
         notice = nil
         combo = flags
-        onChange?(flags)
+        self.keyCode = keyCode
+        self.keyLabel = keyLabel
+        onChange?(flags, keyCode, keyLabel)
         window?.makeFirstResponder(nil)
     }
 
     private func cancel() {
         isRecording = false
         liveFlags = []
+        liveKeyLabel = nil
         notice = nil
         window?.makeFirstResponder(nil)
     }

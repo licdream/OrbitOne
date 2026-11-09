@@ -265,8 +265,8 @@ final class SettingsWindowController: NSWindowController {
         launchCheckbox.target = self
         launchCheckbox.action = #selector(launchChanged)
 
-        triggerRecorder.onChange = { [weak self] flags in
-            Settings.shared.customTriggerFlags = flags
+        triggerRecorder.onChange = { [weak self] flags, keyCode, keyLabel in
+            Settings.shared.setCustomTrigger(flags: flags, keyCode: keyCode, keyLabel: keyLabel)
             self?.refresh()
         }
 
@@ -452,7 +452,9 @@ final class SettingsWindowController: NSWindowController {
         case .command:
             return modifier.displayName + L10n.t("（与系统快捷键冲突）", " (conflicts with shortcuts)")
         case .custom:
+            // 带普通键时也要显示出来，例如 ⌃⌥K
             let symbol = TriggerModifier.symbols(for: Settings.shared.customTriggerFlags)
+                + (Settings.shared.customTriggerKeyLabel ?? "")
             return L10n.t("自定义组合（\(symbol)）", "Custom combo (\(symbol))")
         default:
             return modifier.displayName
@@ -466,6 +468,8 @@ final class SettingsWindowController: NSWindowController {
 
         comboRow?.isHidden = !isCustom
         triggerRecorder.combo = settings.customTriggerFlags
+        triggerRecorder.keyCode = settings.customTriggerKeyCode
+        triggerRecorder.keyLabel = settings.customTriggerKeyLabel
 
         doublePressCheckbox.isEnabled = settings.supportsDoublePress
         doublePressCheckbox.state = settings.effectiveDoublePress ? .on : .off

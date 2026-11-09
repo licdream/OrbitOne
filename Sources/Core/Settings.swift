@@ -98,6 +98,8 @@ final class Settings {
         static let hasSeenHint = "hasSeenPermissionHint"
         static let doublePress = "requiresDoublePress"
         static let customTrigger = "customTriggerFlags"
+        static let customTriggerKey = "customTriggerKeyCode"
+        static let customTriggerKeyLabel = "customTriggerKeyLabel"
     }
 
     /// 长按触发键
@@ -121,16 +123,38 @@ final class Settings {
         }
     }
 
+    /// 自定义组合里的普通按键（nil = 纯修饰键组合）
+    private(set) var customTriggerKeyCode: UInt16?
+
+    /// 该按键的显示名（"K" / "F5" / "Space"），与 keyCode 一起存，避免反查
+    private(set) var customTriggerKeyLabel: String?
+
+    /// 写入自定义组合。修饰键必填，普通键可选。
+    func setCustomTrigger(flags: CGEventFlags, keyCode: UInt16?, keyLabel: String?) {
+        customTriggerKeyCode = keyCode
+        customTriggerKeyLabel = keyLabel
+        defaults.set(keyCode.map { Int($0) } ?? -1, forKey: Key.customTriggerKey)
+        defaults.set(keyLabel, forKey: Key.customTriggerKeyLabel)
+        // 赋值本身会触发 didSet，里面负责校验与广播
+        customTriggerFlags = flags
+    }
+
+    /// 当前触发键里的普通按键（仅自定义模式生效）
+    var triggerKeyCode: UInt16? {
+        triggerModifier == .custom ? customTriggerKeyCode : nil
+    }
+
     /// 当前实际生效的触发修饰键
     var triggerFlags: CGEventFlags {
         triggerModifier == .custom ? customTriggerFlags : triggerModifier.flag
     }
 
-    /// 触发键的符号串（自定义时按勾选的组合生成）
+    /// 触发键的符号串，例如 ⌃⌥ / ⌃⌥K
     var triggerSymbol: String {
-        triggerModifier == .custom
-            ? TriggerModifier.symbols(for: customTriggerFlags)
-            : triggerModifier.symbol
+        guard triggerModifier == .custom else { return triggerModifier.symbol }
+        var text = TriggerModifier.symbols(for: customTriggerFlags)
+        if let label = customTriggerKeyLabel { text += label }
+        return text
     }
 
     /// 双击模式是否可用
@@ -230,6 +254,10 @@ final class Settings {
 
         if let stored = defaults.object(forKey: Key.customTrigger) as? Int {
             customTriggerFlags = CGEventFlags(rawValue: UInt64(stored))
+        }
+        if let raw = defaults.object(forKey: Key.customTriggerKey) as? Int, raw >= 0 {
+            customTriggerKeyCode = UInt16(raw)
+            customTriggerKeyLabel = defaults.string(forKey: Key.customTriggerKeyLabel)
         }
 
         let items = defaults.integer(forKey: Key.maxItems)

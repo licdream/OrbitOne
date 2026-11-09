@@ -116,10 +116,10 @@ final class HotkeyCenter {
         }
 
         // 普通按键走 NSEvent 监听：被动、不吞事件，用来给 Carbon 匹配不上的组合做兜底
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
             self?.process(event)
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
             self?.process(event)
             return event
         }
@@ -172,14 +172,57 @@ final class HotkeyCenter {
             }
             // Carbon 热键匹配不上时（方向键等），由监听兜底
             ShortcutRegistry.shared.handleMonitoredKey(event)
-            // 按住期间按了别的键 → 取消（避免影响正常快捷键）
+
+            // 组合键带普通键：按键按下才开始计时（修饰键在 handleFlags 里只负责「就绪」）
+            if let triggerCode = Settings.shared.triggerKeyCode {
+                guard !event.isARepeat,
+                      event.keyCode == triggerCode,
+                      modifiersMatch(event),
+                      !isHeld else { return }
+                beginHold()
+                return
+            }
+
+            // 纯修饰键模式：按住期间按了别的键 → 取消（避免影响正常快捷键）
             if isHeld && !didFire {
                 otherKeyDuringHold = true
                 holdToken += 1
             }
+        case .keyUp:
+            guard let triggerCode = Settings.shared.triggerKeyCode,
+                  event.keyCode == triggerCode else { return }
+            releaseHold()
         default:
             break
         }
+    }
+
+    /// 事件的修饰键是否与触发键完全相等
+    private func modifiersMatch(_ event: NSEvent) -> Bool {
+        let flags = CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
+            .intersection(TriggerModifier.modifierMask)
+        return flags == Settings.shared.triggerFlags
+    }
+
+    /// 组合键带普通键时的开始：修饰键已就绪，按键按下即计时
+    private func beginHold() {
+        isHeld = true
+        didFire = false
+        otherKeyDuringHold = false
+        pressWasArmedSecond = false
+        pressStartedAt = CFAbsoluteTimeGetCurrent()
+        armHold()
+    }
+
+    /// 结束按住状态；已触发过就回调释放
+    private func releaseHold() {
+        guard isHeld else { return }
+        isHeld = false
+        holdToken += 1
+        guard didFire else { return }
+        didFire = false
+        pressWasArmedSecond = false
+        onTriggerRelease?()
     }
 
     private func handleFlags(_ flags: CGEventFlags) {
@@ -192,6 +235,8 @@ final class HotkeyCenter {
         let doubleMode = Settings.shared.effectiveDoublePress
 
         if pressed {
+            // 带普通键的组合：计时从按键按下开始，修饰键按下只是「就绪」
+            guard Settings.shared.triggerKeyCode == nil else { return }
             guard !isHeld else { return }
             // 修饰键必须与触发键**完全相等**：多按一个不算，少按一个也不算
             let modifiers = flags.intersection(TriggerModifier.modifierMask)
@@ -218,6 +263,11 @@ final class HotkeyCenter {
             }
         } else {
             guard isHeld else { return }
+            // 带普通键的组合：先松开修饰键也算结束
+            if Settings.shared.triggerKeyCode != nil {
+                releaseHold()
+                return
+            }
             let heldDuration = now - pressStartedAt
             isHeld = false
             holdToken += 1

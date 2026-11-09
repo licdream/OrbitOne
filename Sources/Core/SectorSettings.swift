@@ -301,7 +301,7 @@ extension KeyShortcut {
         return flags.isEmpty && !isFunctionKey(event.keyCode)
     }
 
-    private static func keyLabel(for event: NSEvent) -> String {
+    static func keyLabel(for event: NSEvent) -> String {
         if let special = specialKeyLabels[event.keyCode] {
             return special
         }
