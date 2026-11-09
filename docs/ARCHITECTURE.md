@@ -215,6 +215,10 @@ panel.makeKey()
 - 带普通键时，计时起点从按键按下开始（`process(.keyDown)` → `beginHold`），
   自动重复（`isARepeat`）直接忽略，避免按住不放时反复触发；
   按键抬起或先松开修饰键都会走 `releaseHold`。
+- 长按阈值（`Settings.longPressThreshold`，60–400 ms，默认 170）在设置里用滑块调节并持久化。
+  `armHold` 每次触发时读取当前值，所以拖动后立即生效，不需要重启。
+  它不是可有可无的延迟：既用来区分「按住」与「顺手按一下修饰键」，
+  也是双击模式下「第二下按住」与「快速点两下」的分界线。
 - 关闭方式（`Settings.ringCloseBehavior`）：
   - `.onRelease`（默认）：松开触发键 → `onTriggerRelease` → 关闭并激活选中项；
   - `.pressAgain`：松开只把状态置为 `armedForClose`（环保持展开），等下一次按下触发键

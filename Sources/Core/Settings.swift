@@ -116,6 +116,7 @@ final class Settings {
         static let customTriggerKey = "customTriggerKeyCode"
         static let customTriggerKeyLabel = "customTriggerKeyLabel"
         static let ringCloseBehavior = "ringCloseBehavior"
+        static let longPressThreshold = "longPressThreshold"
     }
 
     /// 长按触发键
@@ -250,8 +251,18 @@ final class Settings {
         }
     }
 
-    /// 长按阈值（毫秒）
-    var longPressThreshold: Double = 170
+    /// 长按阈值的可调范围（毫秒）
+    static let minThreshold: Double = 60
+    static let maxThreshold: Double = 400
+
+    /// 长按阈值（毫秒）：按住多久才算触发。越小越灵敏，也越容易误触。
+    var longPressThreshold: Double = 170 {
+        didSet {
+            longPressThreshold = min(max(longPressThreshold, Self.minThreshold), Self.maxThreshold)
+            defaults.set(longPressThreshold, forKey: Key.longPressThreshold)
+            broadcast()
+        }
+    }
 
     /// 用于菜单/提示的统一文案
     var triggerDescription: String {
@@ -322,6 +333,11 @@ final class Settings {
         requiresDoublePress = defaults.bool(forKey: Key.doublePress)
         let close = defaults.string(forKey: Key.ringCloseBehavior) ?? RingCloseBehavior.onRelease.rawValue
         ringCloseBehavior = RingCloseBehavior(rawValue: close) ?? .onRelease
+
+        let threshold = defaults.double(forKey: Key.longPressThreshold)
+        longPressThreshold = threshold > 0
+            ? min(max(threshold, Self.minThreshold), Self.maxThreshold)
+            : 170
     }
 
     private func broadcast() {

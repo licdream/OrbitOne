@@ -170,6 +170,15 @@ final class SettingsWindowController: NSWindowController {
     private let itemsPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     /// 环的关闭方式：松开关闭 / 再次按下触发键关闭
     private let closeModePopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// 触发速度：按住多久才算触发（毫秒）
+    private let speedSlider = NSSlider(
+        value: Settings.shared.longPressThreshold,
+        minValue: Settings.minThreshold,
+        maxValue: Settings.maxThreshold,
+        target: nil,
+        action: nil
+    )
+    private let speedLabel = NSTextField(labelWithString: "")
     private let outerSlider = NSSlider(
         value: Double(Settings.shared.outerRadius * 2),
         minValue: Double(RingSizer.minOuterRadius * 2),
@@ -243,6 +252,14 @@ final class SettingsWindowController: NSWindowController {
         triggerPopup.target = self
         triggerPopup.action = #selector(triggerChanged)
 
+        speedSlider.target = self
+        speedSlider.action = #selector(speedChanged)
+        speedSlider.isContinuous = true
+        speedSlider.toolTip = L10n.t(
+            "按住多久才展开：越小越灵敏，也越容易误触（60–400 ms）",
+            "How long to hold before opening: smaller is snappier but easier to trigger by accident (60–400 ms)"
+        )
+
         closeModePopup.addItems(withTitles: RingCloseBehavior.allCases.map(\.displayName))
         closeModePopup.target = self
         closeModePopup.action = #selector(closeBehaviorChanged)
@@ -292,6 +309,7 @@ final class SettingsWindowController: NSWindowController {
             [label(" "), doublePressCheckbox],
             [label(L10n.t("组合键", "Combo")), triggerRecorder],
             [label(L10n.t("关闭方式", "Close ring")), closeModePopup],
+            [label(L10n.t("触发速度", "Hold time")), sliderRow(speedSlider, speedLabel)],
             [label(L10n.t("显示数量", "Sectors")), itemsPopup],
             [label(L10n.t("外直径", "Outer diameter")), sliderRow(outerSlider, outerLabel)],
             [label(L10n.t("内直径", "Inner diameter")), sliderRow(innerSlider, innerLabel)],
@@ -438,6 +456,8 @@ final class SettingsWindowController: NSWindowController {
         if let closeIndex = RingCloseBehavior.allCases.firstIndex(of: settings.ringCloseBehavior) {
             closeModePopup.selectItem(at: closeIndex)
         }
+        speedSlider.doubleValue = settings.longPressThreshold
+        speedLabel.stringValue = "\(Int(settings.longPressThreshold)) ms"
         launchCheckbox.state = LaunchAtLogin.isEnabled ? .on : .off
         permissionLabel.stringValue = Accessibility.isTrusted
             ? L10n.t("已授权", "Granted")
@@ -494,6 +514,11 @@ final class SettingsWindowController: NSWindowController {
         if let customIndex = TriggerModifier.allCases.firstIndex(of: .custom) {
             triggerPopup.item(at: customIndex)?.title = triggerTitle(for: .custom)
         }
+    }
+
+    @objc private func speedChanged() {
+        Settings.shared.longPressThreshold = speedSlider.doubleValue
+        speedLabel.stringValue = "\(Int(Settings.shared.longPressThreshold)) ms"
     }
 
     @objc private func closeBehaviorChanged() {
