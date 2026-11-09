@@ -96,6 +96,8 @@ final class RingController: NSObject, RingSceneDelegate {
     func dismiss(activate: Bool) {
         guard isVisible, !isDismissing else { return }
         isDismissing = true
+        // 环已经关了，「再次按下关闭」的等待状态随之作废
+        HotkeyCenter.shared.cancelArmedClose()
         removeMonitors()
 
         let item = scene.selectedIndex.flatMap { items.indices.contains($0) ? items[$0] : nil }

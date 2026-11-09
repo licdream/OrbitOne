@@ -215,6 +215,12 @@ panel.makeKey()
 - 带普通键时，计时起点从按键按下开始（`process(.keyDown)` → `beginHold`），
   自动重复（`isARepeat`）直接忽略，避免按住不放时反复触发；
   按键抬起或先松开修饰键都会走 `releaseHold`。
+- 关闭方式（`Settings.ringCloseBehavior`）：
+  - `.onRelease`（默认）：松开触发键 → `onTriggerRelease` → 关闭并激活选中项；
+  - `.pressAgain`：松开只把状态置为 `armedForClose`（环保持展开），等下一次按下触发键
+    才真正关闭。关闭后 `suppressUntil = now + 0.4`，防止同一次按键流又被长按检测当成「展开」。
+    环若是通过 esc / 点击 / 切应用关闭，`RingController.dismiss` 会调 `cancelArmedClose()`，
+    否则下次按触发键会被误判成「关闭」。
 - 触发方式有两种状态机（`HotkeyCenter.handleFlags`）：
   - 长按：按下即开始计时，达到阈值触发；
   - 双击按住：第一次按下必须 ≤300 ms 且期间没按别的键，松开后 380 ms 内再次按下，

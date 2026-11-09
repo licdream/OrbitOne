@@ -79,6 +79,21 @@ enum TriggerModifier: String, CaseIterable {
     }
 }
 
+/// 环的关闭方式
+enum RingCloseBehavior: String, CaseIterable {
+    /// 松开触发键就关闭（默认）
+    case onRelease
+    /// 松开后保持展开，再次按下触发键才关闭
+    case pressAgain
+
+    var displayName: String {
+        switch self {
+        case .onRelease: return L10n.t("松开触发键", "On release")
+        case .pressAgain: return L10n.t("再次按下触发键", "Press again")
+        }
+    }
+}
+
 /// 用户偏好。写入 UserDefaults，变更时广播通知，各组件按需重算缓存。
 final class Settings {
     static let shared = Settings()
@@ -100,6 +115,7 @@ final class Settings {
         static let customTrigger = "customTriggerFlags"
         static let customTriggerKey = "customTriggerKeyCode"
         static let customTriggerKeyLabel = "customTriggerKeyLabel"
+        static let ringCloseBehavior = "ringCloseBehavior"
     }
 
     /// 长按触发键
@@ -226,6 +242,14 @@ final class Settings {
         }
     }
 
+    /// 环的关闭方式
+    var ringCloseBehavior: RingCloseBehavior {
+        didSet {
+            defaults.set(ringCloseBehavior.rawValue, forKey: Key.ringCloseBehavior)
+            broadcast()
+        }
+    }
+
     /// 长按阈值（毫秒）
     var longPressThreshold: Double = 170
 
@@ -296,6 +320,8 @@ final class Settings {
         }
 
         requiresDoublePress = defaults.bool(forKey: Key.doublePress)
+        let close = defaults.string(forKey: Key.ringCloseBehavior) ?? RingCloseBehavior.onRelease.rawValue
+        ringCloseBehavior = RingCloseBehavior(rawValue: close) ?? .onRelease
     }
 
     private func broadcast() {

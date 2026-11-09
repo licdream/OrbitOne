@@ -39,6 +39,17 @@ final class HotkeyCenter {
     /// 设置里录制触发键时置 true：按住组合不该真的把环呼出来
     var isSuspended = false
 
+    /// 「再次按下关闭」模式：松开后已置位，等下一次按下把环关掉
+    private var armedForClose = false
+
+    /// 关闭之后的短暂屏蔽：避免同一次按键流又把环重新长按展开
+    private var suppressUntil: CFAbsoluteTime = 0
+
+    /// 环被其他方式关闭（esc / 点击 / 切换应用）时调用，避免下次按下触发键被当成「关闭」
+    func cancelArmedClose() {
+        armedForClose = false
+    }
+
     /// 长按达到阈值：在鼠标位置展开闭环
     var onTrigger: ((CGPoint) -> Void)?
     /// 长按后松开：激活当前选中项
@@ -165,6 +176,7 @@ final class HotkeyCenter {
     }
 
     func process(_ event: NSEvent) {
+        guard CFAbsoluteTimeGetCurrent() >= suppressUntil else { return }
         switch event.type {
         case .keyDown:
             if Self.traceKeys {
@@ -214,15 +226,28 @@ final class HotkeyCenter {
         armHold()
     }
 
-    /// 结束按住状态；已触发过就回调释放
+    /// 结束按住状态；已触发过就按「关闭方式」决定是否立刻关闭
     private func releaseHold() {
         guard isHeld else { return }
         isHeld = false
         holdToken += 1
         guard didFire else { return }
+        finishHold()
+    }
+
+    /// 长按已经触发过，现在松手了
+    private func finishHold() {
         didFire = false
         pressWasArmedSecond = false
-        onTriggerRelease?()
+
+        guard Settings.shared.ringCloseBehavior == .pressAgain else {
+            onTriggerRelease?()
+            return
+        }
+
+        // 保持展开，等下一次按下触发键
+        armedForClose = true
+        NSLog("OrbitOne: 松开后保持展开，再次按下触发键关闭")
     }
 
     private func handleFlags(_ flags: CGEventFlags) {
@@ -231,10 +256,23 @@ final class HotkeyCenter {
         guard !trigger.isEmpty else { return }
         let pressed = flags.contains(trigger)
         let now = CFAbsoluteTimeGetCurrent()
+        guard now >= suppressUntil else { return }
         // 自定义组合不支持「快按两次并按住」，这里已是实际生效值
         let doubleMode = Settings.shared.effectiveDoublePress
 
         if pressed {
+            // 「再次按下关闭」：这一次按下只负责关掉已经展开的环
+            if armedForClose, Settings.shared.ringCloseBehavior == .pressAgain {
+                armedForClose = false
+                isHeld = false
+                didFire = false
+                holdToken += 1
+                suppressUntil = now + 0.4
+                NSLog("OrbitOne: 再次按下触发键 → 关闭")
+                onTriggerRelease?()
+                return
+            }
+
             // 带普通键的组合：计时从按键按下开始，修饰键按下只是「就绪」
             guard Settings.shared.triggerKeyCode == nil else { return }
             guard !isHeld else { return }
@@ -273,9 +311,7 @@ final class HotkeyCenter {
             holdToken += 1
 
             if didFire {
-                didFire = false
-                pressWasArmedSecond = false
-                onTriggerRelease?()
+                finishHold()
                 return
             }
 

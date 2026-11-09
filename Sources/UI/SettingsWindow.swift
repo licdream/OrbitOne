@@ -168,6 +168,8 @@ final class SettingsWindowController: NSWindowController {
 
     private let triggerPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let itemsPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// 环的关闭方式：松开关闭 / 再次按下触发键关闭
+    private let closeModePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let outerSlider = NSSlider(
         value: Double(Settings.shared.outerRadius * 2),
         minValue: Double(RingSizer.minOuterRadius * 2),
@@ -241,6 +243,14 @@ final class SettingsWindowController: NSWindowController {
         triggerPopup.target = self
         triggerPopup.action = #selector(triggerChanged)
 
+        closeModePopup.addItems(withTitles: RingCloseBehavior.allCases.map(\.displayName))
+        closeModePopup.target = self
+        closeModePopup.action = #selector(closeBehaviorChanged)
+        closeModePopup.toolTip = L10n.t(
+            "环的关闭方式：松开触发键即关闭，或再按一次触发键才关闭",
+            "How the ring closes: on trigger release, or on pressing the trigger again"
+        )
+
         itemsPopup.addItems(withTitles: ["8", "10", "12", "14", "16", "18"])
         itemsPopup.target = self
         itemsPopup.action = #selector(itemsChanged)
@@ -281,6 +291,7 @@ final class SettingsWindowController: NSWindowController {
             [label(L10n.t("触发键", "Trigger")), triggerPopup],
             [label(" "), doublePressCheckbox],
             [label(L10n.t("组合键", "Combo")), triggerRecorder],
+            [label(L10n.t("关闭方式", "Close ring")), closeModePopup],
             [label(L10n.t("显示数量", "Sectors")), itemsPopup],
             [label(L10n.t("外直径", "Outer diameter")), sliderRow(outerSlider, outerLabel)],
             [label(L10n.t("内直径", "Inner diameter")), sliderRow(innerSlider, innerLabel)],
@@ -424,6 +435,9 @@ final class SettingsWindowController: NSWindowController {
         }
         syncSizeControls()
         syncTriggerControls()
+        if let closeIndex = RingCloseBehavior.allCases.firstIndex(of: settings.ringCloseBehavior) {
+            closeModePopup.selectItem(at: closeIndex)
+        }
         launchCheckbox.state = LaunchAtLogin.isEnabled ? .on : .off
         permissionLabel.stringValue = Accessibility.isTrusted
             ? L10n.t("已授权", "Granted")
@@ -480,6 +494,12 @@ final class SettingsWindowController: NSWindowController {
         if let customIndex = TriggerModifier.allCases.firstIndex(of: .custom) {
             triggerPopup.item(at: customIndex)?.title = triggerTitle(for: .custom)
         }
+    }
+
+    @objc private func closeBehaviorChanged() {
+        let index = closeModePopup.indexOfSelectedItem
+        guard RingCloseBehavior.allCases.indices.contains(index) else { return }
+        Settings.shared.ringCloseBehavior = RingCloseBehavior.allCases[index]
     }
 
     @objc private func itemsChanged() {
