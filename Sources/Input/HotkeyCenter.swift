@@ -152,7 +152,8 @@ final class HotkeyCenter {
     // MARK: - 事件
 
     /// tap 回调（只有 flagsChanged）
-    fileprivate func handleTapEvent(_ event: CGEvent) {
+    /// 供事件 tap 回调与自检使用
+    func handleTapEvent(_ event: CGEvent) {
         if Self.traceKeys {
             NSLog("OrbitOne: flagsChanged flags=%llu", event.flags.rawValue)
         }
@@ -178,15 +179,18 @@ final class HotkeyCenter {
     }
 
     private func handleFlags(_ flags: CGEventFlags) {
-        let trigger = Settings.shared.triggerModifier.flag
+        // 触发键可能是单个修饰键，也可能是组合（⌃⌥ 之类），统一按位掩码比对
+        let trigger = Settings.shared.triggerFlags
+        guard !trigger.isEmpty else { return }
         let pressed = flags.contains(trigger)
         let now = CFAbsoluteTimeGetCurrent()
-        let doubleMode = Settings.shared.requiresDoublePress
+        // 自定义组合不支持「快按两次并按住」，这里已是实际生效值
+        let doubleMode = Settings.shared.effectiveDoublePress
 
         if pressed {
             guard !isHeld else { return }
-            // 额外按住了别的修饰键时不算触发
-            let modifiers = flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
+            // 修饰键必须与触发键**完全相等**：多按一个不算，少按一个也不算
+            let modifiers = flags.intersection(TriggerModifier.modifierMask)
             guard modifiers == trigger else { return }
 
             isHeld = true
@@ -256,8 +260,9 @@ final class HotkeyCenter {
             guard let self, self.isHeld, !self.otherKeyDuringHold, self.holdToken == token else { return }
             self.didFire = true
             NSLog(
-                "OrbitOne: 触发（%@）",
-                Settings.shared.requiresDoublePress ? "双击按住" : "长按"
+                "OrbitOne: 触发（%@ %@）",
+                Settings.shared.effectiveDoublePress ? "双击按住" : "长按",
+                Settings.shared.triggerSymbol
             )
             self.onTrigger?(NSEvent.mouseLocation)
         }

@@ -144,8 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             image?.isTemplate = true
             button.image = image
             button.toolTip = L10n.t(
-                "长按 ⌥ 呼出闭环",
-                "Long-press ⌥ to open the ring"
+                "\(Settings.shared.triggerDescription) 呼出闭环",
+                "\(Settings.shared.triggerDescription) to open the ring"
             )
         }
         let menu = NSMenu()
@@ -312,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.messageText = L10n.t("需要辅助功能权限", "Accessibility permission required")
         alert.informativeText = L10n.t(
             "OrbitOne 通过全局按键监听实现「\(Settings.shared.triggerDescription)」呼出。\n\n请到 系统设置 → 隐私与安全性 → 辅助功能 勾选 OrbitOne。若列表里已有 OrbitOne 且已勾选却仍无反应，请用「−」删除后重新添加本 App —— 每次重新构建后都需要这样做。",
-            "OrbitOne listens for a long-press of \(Settings.shared.triggerModifier.symbol) system-wide.\n\nEnable OrbitOne under System Settings → Privacy & Security → Accessibility. If it is already listed and ticked but nothing happens, remove it with “−” and add this app again — this is required after every rebuild."
+            "OrbitOne listens for \(Settings.shared.triggerDescription) system-wide.\n\nEnable OrbitOne under System Settings → Privacy & Security → Accessibility. If it is already listed and ticked but nothing happens, remove it with “−” and add this app again — this is required after every rebuild."
         )
         alert.showsSuppressionButton = true
         alert.suppressionButton?.title = L10n.t("不再提醒", "Don't remind again")

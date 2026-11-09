@@ -27,7 +27,7 @@ enum Diagnostics {
         辅助功能权限：\(ax)
         事件监听：\(tap)
         输入监控：\(listenAccess ? "✅" : "—（非必需）")
-        触发键：\(Settings.shared.triggerModifier.displayName)
+        触发键：\(Settings.shared.triggerSymbol)（\(Settings.shared.effectiveDoublePress ? "双击按住" : "长按")）
         """
     }
 
@@ -78,7 +78,7 @@ enum Diagnostics {
         }
         print("事件监听（active / defaultTap）  \(created ? "✅ 可创建" : "❌ 创建失败")")
         print("")
-        print("当前触发键            \(Settings.shared.triggerModifier.displayName)（长按 \(Int(Settings.shared.longPressThreshold)) ms）")
+        print("当前触发键            \(Settings.shared.triggerSymbol)（\(Settings.shared.effectiveDoublePress ? "双击按住" : "长按") \(Int(Settings.shared.longPressThreshold)) ms）")
         print("运行中的可切换应用      \(RingComposer.items(maxItems: 40).count) 个")
         print("")
         let sectors = SectorSettings.shared

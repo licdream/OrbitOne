@@ -187,6 +187,14 @@ final class SettingsWindowController: NSWindowController {
     private let thicknessLabel = NSTextField(labelWithString: "")
     private let launchCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let doublePressCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    /// 自定义组合的四个修饰键开关（⌃ ⌥ ⇧ ⌘）
+    private let comboCheckboxes: [NSButton] = TriggerModifier.modifierChoices.map { choice in
+        let button = NSButton(checkboxWithTitle: choice.symbol, target: nil, action: nil)
+        button.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        return button
+    }
+    /// 组合开关所在的行；非自定义模式时整行隐藏
+    private var comboRow: NSGridRow?
     private let permissionLabel = NSTextField(labelWithString: "")
 
     private var observers: [NSObjectProtocol] = []
@@ -233,11 +241,7 @@ final class SettingsWindowController: NSWindowController {
     }
 
     private func buildGeneralView() -> NSView {
-        triggerPopup.addItems(withTitles: TriggerModifier.allCases.map { modifier in
-            modifier == .command
-                ? modifier.displayName + L10n.t("（与系统快捷键冲突）", " (conflicts with shortcuts)")
-                : modifier.displayName
-        })
+        triggerPopup.addItems(withTitles: TriggerModifier.allCases.map { triggerTitle(for: $0) })
         triggerPopup.target = self
         triggerPopup.action = #selector(triggerChanged)
 
@@ -265,6 +269,15 @@ final class SettingsWindowController: NSWindowController {
         launchCheckbox.target = self
         launchCheckbox.action = #selector(launchChanged)
 
+        let comboStack = NSStackView(views: comboCheckboxes)
+        comboStack.orientation = .horizontal
+        comboStack.spacing = 12
+        for (index, button) in comboCheckboxes.enumerated() {
+            button.tag = index
+            button.target = self
+            button.action = #selector(comboChanged)
+        }
+
         let permissionButton = NSButton(
             title: L10n.t("系统设置", "System Settings"),
             target: self,
@@ -275,6 +288,7 @@ final class SettingsWindowController: NSWindowController {
         let grid = NSGridView(views: [
             [label(L10n.t("触发键", "Trigger")), triggerPopup],
             [label(" "), doublePressCheckbox],
+            [label(L10n.t("组合键", "Combo")), comboStack],
             [label(L10n.t("显示数量", "Sectors")), itemsPopup],
             [label(L10n.t("外直径", "Outer diameter")), sliderRow(outerSlider, outerLabel)],
             [label(L10n.t("内直径", "Inner diameter")), sliderRow(innerSlider, innerLabel)],
@@ -282,6 +296,7 @@ final class SettingsWindowController: NSWindowController {
             [label(" "), launchCheckbox],
             [label(L10n.t("辅助功能权限", "Accessibility")), permissionRow(permissionButton)]
         ])
+        comboRow = grid.row(at: 2)
         grid.rowSpacing = 14
         grid.columnSpacing = 12
         grid.column(at: 0).xPlacement = .trailing
@@ -416,7 +431,7 @@ final class SettingsWindowController: NSWindowController {
             itemsPopup.selectItem(at: index)
         }
         syncSizeControls()
-        doublePressCheckbox.state = settings.requiresDoublePress ? .on : .off
+        syncTriggerControls()
         launchCheckbox.state = LaunchAtLogin.isEnabled ? .on : .off
         permissionLabel.stringValue = Accessibility.isTrusted
             ? L10n.t("已授权", "Granted")
@@ -429,8 +444,63 @@ final class SettingsWindowController: NSWindowController {
     @objc private func triggerChanged() {
         let index = triggerPopup.indexOfSelectedItem
         guard TriggerModifier.allCases.indices.contains(index) else { return }
-        Settings.shared.triggerModifier = TriggerModifier.allCases[index]
-        RingController.shared.invalidateRenderCaches()
+        let selected = TriggerModifier.allCases[index]
+        Settings.shared.triggerModifier = selected
+
+        // 自定义组合不支持「快按两次并按住」，切换时直接关掉，避免留下一个不生效的勾选
+        if !selected.supportsDoublePress {
+            Settings.shared.requiresDoublePress = false
+        }
+        refresh()
+    }
+
+    @objc private func comboChanged() {
+        var flags: CGEventFlags = []
+        for (index, button) in comboCheckboxes.enumerated() where button.state == .on {
+            flags.insert(TriggerModifier.modifierChoices[index].flag)
+        }
+        guard !flags.isEmpty else {
+            // 不允许清空：至少留一个修饰键，否则任何按键都会触发
+            syncTriggerControls()
+            return
+        }
+        Settings.shared.customTriggerFlags = flags
+        refresh()
+    }
+
+    /// 下拉标题：自定义项要把当前勾选的组合显示出来
+    private func triggerTitle(for modifier: TriggerModifier) -> String {
+        switch modifier {
+        case .command:
+            return modifier.displayName + L10n.t("（与系统快捷键冲突）", " (conflicts with shortcuts)")
+        case .custom:
+            let symbol = TriggerModifier.symbols(for: Settings.shared.customTriggerFlags)
+            return L10n.t("自定义组合（\(symbol)）", "Custom combo (\(symbol))")
+        default:
+            return modifier.displayName
+        }
+    }
+
+    /// 同步触发键相关的三处 UI：组合行显隐、开关状态、双击可用性
+    private func syncTriggerControls() {
+        let settings = Settings.shared
+        let isCustom = settings.triggerModifier == .custom
+
+        comboRow?.isHidden = !isCustom
+        for (index, button) in comboCheckboxes.enumerated() {
+            let on = settings.customTriggerFlags.contains(TriggerModifier.modifierChoices[index].flag)
+            button.state = on ? .on : .off
+        }
+
+        doublePressCheckbox.isEnabled = settings.supportsDoublePress
+        doublePressCheckbox.state = settings.effectiveDoublePress ? .on : .off
+        doublePressCheckbox.toolTip = settings.supportsDoublePress
+            ? nil
+            : L10n.t("自定义组合只支持单次长按", "Custom combos only support long-press")
+
+        if let customIndex = TriggerModifier.allCases.firstIndex(of: .custom) {
+            triggerPopup.item(at: customIndex)?.title = triggerTitle(for: .custom)
+        }
     }
 
     @objc private func itemsChanged() {

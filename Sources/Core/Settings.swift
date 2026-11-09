@@ -9,12 +9,14 @@
 import AppKit
 import CoreGraphics
 
-/// 触发键（长按呼出）
+/// 触发键（长按呼出）。除四个单键外，还支持任意修饰键组合。
 enum TriggerModifier: String, CaseIterable {
     case option
     case control
     case command
     case shift
+    /// 自定义组合：具体修饰键存在 `Settings.customTriggerFlags`
+    case custom
 
     var flag: CGEventFlags {
         switch self {
@@ -22,6 +24,7 @@ enum TriggerModifier: String, CaseIterable {
         case .control: return .maskControl
         case .command: return .maskCommand
         case .shift: return .maskShift
+        case .custom: return []
         }
     }
 
@@ -31,6 +34,7 @@ enum TriggerModifier: String, CaseIterable {
         case .control: return "⌃"
         case .command: return "⌘"
         case .shift: return "⇧"
+        case .custom: return L10n.t("组合键", "combo")
         }
     }
 
@@ -40,7 +44,35 @@ enum TriggerModifier: String, CaseIterable {
         case .control: return L10n.t("Control ⌃", "Control ⌃")
         case .command: return L10n.t("Command ⌘", "Command ⌘")
         case .shift: return L10n.t("Shift ⇧", "Shift ⇧")
+        case .custom: return L10n.t("自定义组合…", "Custom combo…")
         }
+    }
+
+    /// 自定义组合只支持单次长按：双击判定依赖「同一个键的快按/再按」，
+    /// 组合键松开是逐个释放的，语义会含糊，所以直接不支持。
+    var supportsDoublePress: Bool { self != .custom }
+
+    /// 参与判定的修饰键集合
+    static let modifierMask: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
+
+    /// 设置界面里的四个开关，顺序固定为 ⌃ ⌥ ⇧ ⌘
+    static let modifierChoices: [(symbol: String, flag: CGEventFlags)] = [
+        ("⌃", .maskControl),
+        ("⌥", .maskAlternate),
+        ("⇧", .maskShift),
+        ("⌘", .maskCommand)
+    ]
+
+    /// 自定义组合的初始值：⌃⌥，与系统快捷键冲突的概率低
+    static let defaultCustomFlags: CGEventFlags = [.maskControl, .maskAlternate]
+
+    /// 修饰键集合转符号串，例如 ⌃⌥
+    static func symbols(for flags: CGEventFlags) -> String {
+        var text = ""
+        for choice in modifierChoices where flags.contains(choice.flag) {
+            text += choice.symbol
+        }
+        return text
     }
 }
 
@@ -62,6 +94,7 @@ final class Settings {
         static let lastActivated = "lastActivatedBundleID"
         static let hasSeenHint = "hasSeenPermissionHint"
         static let doublePress = "requiresDoublePress"
+        static let customTrigger = "customTriggerFlags"
     }
 
     /// 长按触发键
@@ -71,6 +104,37 @@ final class Settings {
             broadcast()
         }
     }
+
+    /// 自定义组合用到的修饰键（仅 `triggerModifier == .custom` 时参与判定）
+    var customTriggerFlags: CGEventFlags = TriggerModifier.defaultCustomFlags {
+        didSet {
+            // 空组合会让「任意按键」都算触发，必须挡住
+            guard !customTriggerFlags.intersection(TriggerModifier.modifierMask).isEmpty else {
+                customTriggerFlags = TriggerModifier.defaultCustomFlags
+                return
+            }
+            defaults.set(Int(customTriggerFlags.rawValue), forKey: Key.customTrigger)
+            broadcast()
+        }
+    }
+
+    /// 当前实际生效的触发修饰键
+    var triggerFlags: CGEventFlags {
+        triggerModifier == .custom ? customTriggerFlags : triggerModifier.flag
+    }
+
+    /// 触发键的符号串（自定义时按勾选的组合生成）
+    var triggerSymbol: String {
+        triggerModifier == .custom
+            ? TriggerModifier.symbols(for: customTriggerFlags)
+            : triggerModifier.symbol
+    }
+
+    /// 双击模式是否可用
+    var supportsDoublePress: Bool { triggerModifier.supportsDoublePress }
+
+    /// 实际生效的双击模式：自定义组合永远按单次长按处理
+    var effectiveDoublePress: Bool { requiresDoublePress && supportsDoublePress }
 
     /// 闭环中最多显示的应用数量
     var maxItems: Int {
@@ -140,8 +204,8 @@ final class Settings {
 
     /// 用于菜单/提示的统一文案
     var triggerDescription: String {
-        let symbol = triggerModifier.symbol
-        return requiresDoublePress
+        let symbol = triggerSymbol
+        return effectiveDoublePress
             ? L10n.t("双击 \(symbol) 并按住", "double-tap \(symbol) and hold")
             : L10n.t("长按 \(symbol)", "hold \(symbol)")
     }
@@ -160,6 +224,10 @@ final class Settings {
     private init() {
         let raw = defaults.string(forKey: Key.trigger) ?? TriggerModifier.option.rawValue
         triggerModifier = TriggerModifier(rawValue: raw) ?? .option
+
+        if let stored = defaults.object(forKey: Key.customTrigger) as? Int {
+            customTriggerFlags = CGEventFlags(rawValue: UInt64(stored))
+        }
 
         let items = defaults.integer(forKey: Key.maxItems)
         maxItems = items == 0 ? 12 : min(max(items, 6), 18)
