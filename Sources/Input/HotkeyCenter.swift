@@ -36,6 +36,9 @@ final class HotkeyCenter {
     /// 开发期：打印所有经过监听的按键，用来判断「事件没到」还是「热键没匹配」
     static let traceKeys = CommandLine.arguments.contains("--trace-keys")
 
+    /// 设置里录制触发键时置 true：按住组合不该真的把环呼出来
+    var isSuspended = false
+
     /// 长按达到阈值：在鼠标位置展开闭环
     var onTrigger: ((CGPoint) -> Void)?
     /// 长按后松开：激活当前选中项
@@ -154,6 +157,7 @@ final class HotkeyCenter {
     /// tap 回调（只有 flagsChanged）
     /// 供事件 tap 回调与自检使用
     func handleTapEvent(_ event: CGEvent) {
+        guard !isSuspended else { return }
         if Self.traceKeys {
             NSLog("OrbitOne: flagsChanged flags=%llu", event.flags.rawValue)
         }

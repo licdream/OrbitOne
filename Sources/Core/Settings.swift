@@ -55,6 +55,9 @@ enum TriggerModifier: String, CaseIterable {
     /// 参与判定的修饰键集合
     static let modifierMask: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
 
+    /// 同一套修饰键的 NSEvent 表示（录制控件用）
+    static let matchFlags: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+
     /// 设置界面里的四个开关，顺序固定为 ⌃ ⌥ ⇧ ⌘
     static let modifierChoices: [(symbol: String, flag: CGEventFlags)] = [
         ("⌃", .maskControl),

@@ -187,13 +187,9 @@ final class SettingsWindowController: NSWindowController {
     private let thicknessLabel = NSTextField(labelWithString: "")
     private let launchCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let doublePressCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
-    /// 自定义组合的四个修饰键开关（⌃ ⌥ ⇧ ⌘）
-    private let comboCheckboxes: [NSButton] = TriggerModifier.modifierChoices.map { choice in
-        let button = NSButton(checkboxWithTitle: choice.symbol, target: nil, action: nil)
-        button.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        return button
-    }
-    /// 组合开关所在的行；非自定义模式时整行隐藏
+    /// 组合键录制控件（点击后按下修饰键组合）
+    private let triggerRecorder = TriggerRecorderView()
+    /// 录制控件所在的行；非自定义模式时整行隐藏
     private var comboRow: NSGridRow?
     private let permissionLabel = NSTextField(labelWithString: "")
 
@@ -269,13 +265,9 @@ final class SettingsWindowController: NSWindowController {
         launchCheckbox.target = self
         launchCheckbox.action = #selector(launchChanged)
 
-        let comboStack = NSStackView(views: comboCheckboxes)
-        comboStack.orientation = .horizontal
-        comboStack.spacing = 12
-        for (index, button) in comboCheckboxes.enumerated() {
-            button.tag = index
-            button.target = self
-            button.action = #selector(comboChanged)
+        triggerRecorder.onChange = { [weak self] flags in
+            Settings.shared.customTriggerFlags = flags
+            self?.refresh()
         }
 
         let permissionButton = NSButton(
@@ -288,7 +280,7 @@ final class SettingsWindowController: NSWindowController {
         let grid = NSGridView(views: [
             [label(L10n.t("触发键", "Trigger")), triggerPopup],
             [label(" "), doublePressCheckbox],
-            [label(L10n.t("组合键", "Combo")), comboStack],
+            [label(L10n.t("组合键", "Combo")), triggerRecorder],
             [label(L10n.t("显示数量", "Sectors")), itemsPopup],
             [label(L10n.t("外直径", "Outer diameter")), sliderRow(outerSlider, outerLabel)],
             [label(L10n.t("内直径", "Inner diameter")), sliderRow(innerSlider, innerLabel)],
@@ -454,20 +446,6 @@ final class SettingsWindowController: NSWindowController {
         refresh()
     }
 
-    @objc private func comboChanged() {
-        var flags: CGEventFlags = []
-        for (index, button) in comboCheckboxes.enumerated() where button.state == .on {
-            flags.insert(TriggerModifier.modifierChoices[index].flag)
-        }
-        guard !flags.isEmpty else {
-            // 不允许清空：至少留一个修饰键，否则任何按键都会触发
-            syncTriggerControls()
-            return
-        }
-        Settings.shared.customTriggerFlags = flags
-        refresh()
-    }
-
     /// 下拉标题：自定义项要把当前勾选的组合显示出来
     private func triggerTitle(for modifier: TriggerModifier) -> String {
         switch modifier {
@@ -487,10 +465,7 @@ final class SettingsWindowController: NSWindowController {
         let isCustom = settings.triggerModifier == .custom
 
         comboRow?.isHidden = !isCustom
-        for (index, button) in comboCheckboxes.enumerated() {
-            let on = settings.customTriggerFlags.contains(TriggerModifier.modifierChoices[index].flag)
-            button.state = on ? .on : .off
-        }
+        triggerRecorder.combo = settings.customTriggerFlags
 
         doublePressCheckbox.isEnabled = settings.supportsDoublePress
         doublePressCheckbox.state = settings.effectiveDoublePress ? .on : .off
