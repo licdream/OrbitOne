@@ -49,6 +49,10 @@ compile() {
 rm -rf "${BUNDLE}"
 mkdir -p "${BUNDLE}/Contents/MacOS" "${BUNDLE}/Contents/Resources"
 cp Resources/Info.plist "${BUNDLE}/Contents/Info.plist"
+# 图标：scripts/make-icon.swift 生成，缺失时不阻断构建
+[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "${BUNDLE}/Contents/Resources/"
+# 隐私清单：上架 App Store 必需，直接分发也建议带上
+[ -f Resources/PrivacyInfo.xcprivacy ] && cp Resources/PrivacyInfo.xcprivacy "${BUNDLE}/Contents/Resources/"
 
 HOST_ARCH="$(uname -m)"
 

@@ -6,6 +6,10 @@
 全部逻辑在本地完成，不联网、不收集任何数据。
 
 <p align="center">
+  <img src="docs/icon-1024.png" width="120" alt="OrbitOne 图标">
+</p>
+
+<p align="center">
   <img src="docs/preview-light.png" width="420" alt="OrbitOne 亮色闭环">
   <img src="docs/preview-dark.png" width="420" alt="OrbitOne 暗色闭环">
 </p>

@@ -10,6 +10,8 @@
     <string>OrbitOne</string>
     <key>CFBundleIdentifier</key>
     <string>com.lichang.orbitone</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -18,12 +20,12 @@
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>OrbitOne 需要控制「系统事件」来发送 F1–F12 等系统功能键（例如 F11 显示桌面）。</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>OrbitOne 需要控制「系统事件」来发送 F1–F12 等系统功能键（例如 F11 显示桌面）。</string>
     <key>NSHumanReadableCopyright</key>

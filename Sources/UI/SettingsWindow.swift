@@ -372,6 +372,11 @@ final class SettingsWindowController: NSWindowController {
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
 
+        let iconView = NSImageView(image: NSApp.applicationIconImage)
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.widthAnchor.constraint(equalToConstant: 76).isActive = true
+        iconView.heightAnchor.constraint(equalToConstant: 76).isActive = true
+
         let name = NSTextField(labelWithString: "OrbitOne")
         name.font = NSFont.systemFont(ofSize: 20, weight: .semibold)
 
@@ -400,9 +405,10 @@ final class SettingsWindowController: NSWindowController {
         license.translatesAutoresizingMaskIntoConstraints = false
         license.widthAnchor.constraint(equalToConstant: 420).isActive = true
 
-        for view in [name, version, author, diagnostics, license] {
+        for view in [iconView, name, version, author, diagnostics, license] {
             stack.addArrangedSubview(view)
         }
+        stack.setCustomSpacing(16, after: iconView)
         stack.setCustomSpacing(18, after: author)
 
         let wrapper = NSView()
