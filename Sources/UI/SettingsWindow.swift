@@ -396,8 +396,8 @@ final class SettingsWindowController: NSWindowController {
         diagnostics.bezelStyle = .rounded
 
         let license = NSTextField(wrappingLabelWithString: L10n.t(
-            "PolyForm Noncommercial License 1.0.0 · 仅限非商业用途，须保留署名。",
-            "PolyForm Noncommercial License 1.0.0 · noncommercial use only, attribution required."
+            "MIT License · 可自由使用与商用，保留版权与许可声明。",
+            "MIT License · free to use and sell, keep the notice."
         ))
         license.font = NSFont.systemFont(ofSize: 10)
         license.textColor = .tertiaryLabelColor

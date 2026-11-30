@@ -219,6 +219,9 @@ VERSION=1.1 BUILD=7 ./scripts/release.sh
 产出 `dist/`：`OrbitOne-1.1.dmg`、`OrbitOne-1.1.app.zip`、`SHA256SUMS.txt`（universal 二进制）。
 推 `v1.1` 这样的 tag 会由 `.github/workflows/release.yml` 自动构建并建 Release。
 
+发版后要同步 Homebrew：`./scripts/make-cask.sh` 会按最新 DMG 的 sha256 重写 `Casks/orbitone.rb`，
+把它推到 `homebrew-tap` 仓库即可。
+
 ## 长按没反应？
 
 先跑一次自检：
@@ -268,4 +271,7 @@ $APP --dump-settings /tmp/settings.png --tab-sectors
 
 ## 许可证
 
-[PolyForm Noncommercial License 1.0.0](LICENSE) —— 可自由用于非商业用途，禁止商业使用，须保留署名。
+[MIT License](LICENSE) —— 随便用，商用、修改、再发布都可以，保留版权与许可声明即可。
+
+环形交互概念源自 [Orbit](https://github.com/yuzeguitarist/Orbit)（PolyForm Noncommercial），
+本项目为独立重写，未包含其源代码；对其署名保留在 [NOTICE](NOTICE)。

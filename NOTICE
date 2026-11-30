@@ -1,8 +1,12 @@
 Required Notice: Copyright (c) 2024-2026 Yuze Pan (潘禹泽) (https://github.com/yuzeguitarist/Orbit)
 
-OrbitOne is an independent rewrite whose radial ring concept and interaction
-model are inspired by Orbit. Orbit is licensed under the PolyForm Noncommercial
-License 1.0.0; this notice and the license text are kept alongside this project.
+OrbitOne 的环形交互概念受 Orbit 启发，但为独立重写：本仓库不包含 Orbit 的源代码，
+渲染管线（每格预渲染位图、直接作为 layer.contents 上屏）、输入状态机、
+几何求解与设置界面均为本仓库原创实现。
+
+Orbit 本身以 PolyForm Noncommercial License 1.0.0 发布，许可证文本见
+<https://polyformproject.org/licenses/noncommercial/1.0.0>。
+按原作者要求，对其署名在上方保留。
 
 OrbitOne: Copyright (c) 2026 lichang. Built with DeepSeek.
-Licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+以 MIT License 发布（见 LICENSE）。
