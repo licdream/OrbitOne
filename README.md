@@ -16,6 +16,42 @@
 
 ---
 
+## 安装
+
+到 [Releases](https://github.com/licdream/OrbitOne/releases) 下载 `OrbitOne-x.y.dmg`，打开后把 OrbitOne 拖进「应用程序」。
+
+**首次打开会被 Gatekeeper 拦下**——项目没有付费的 Apple 开发者账号，产物无法公证。二选一：
+
+| 方式 | 操作 |
+| --- | --- |
+| 图形界面 | 先双击一次让系统拦下它，然后 系统设置 → 隐私与安全性 → 拉到底 → **仍要打开** |
+| 终端 | `find /Applications/OrbitOne.app -exec xattr -d com.apple.quarantine {} + 2>/dev/null` |
+
+> macOS 15 起「右键 → 打开」的旧旁路已移除，只能走「仍要打开」。
+
+启动后需要授权两项，勾上即生效，不用重启：
+
+- **辅助功能**：发送扇区快捷键、读取全局修饰键状态
+- **输入监控**：监听触发键的按下与松开
+
+### 升级后要重新授权一次
+
+没有 Developer ID 就只能 ad-hoc 签名，每个版本的代码指纹都不同，macOS 会把新版当成另一个 App，辅助功能授权随之失效——系统设置里可能仍显示勾选，但实际不生效。重新勾一次即可，不用重装。
+
+想彻底免掉这一步（以及 Gatekeeper 拦截），只有 Developer ID + 公证一条路，需要付费的 Apple Developer Program。
+
+### 更省事的装法
+
+```bash
+# 从源码构建：产物不带隔离属性，打开时不会触发 Gatekeeper
+git clone https://github.com/licdream/OrbitOne.git
+cd OrbitOne && ./build.sh --install
+```
+
+`./build.sh` 只依赖 Xcode Command Line Tools，不需要完整的 Xcode。
+
+---
+
 ## 设计
 
 闭环、每格自带背景、运行期零绘制——三个决定互相支撑：
@@ -153,7 +189,9 @@ open Package.swift      # 直接打开 SwiftPM 工程
 brew install xcodegen && xcodegen generate && open OrbitOne.xcodeproj
 ```
 
-## 首次运行
+## 首次运行（从源码构建）
+
+> 直接下载 Release 的话跳过第 1、2 步，从第 3 步开始。
 
 1. `./scripts/setup-signing.sh` 生成本机自签名证书（只需一次）。
 2. `./build.sh --install`，App 出现在 `/Applications/OrbitOne.app`。
@@ -167,7 +205,19 @@ brew install xcodegen && xcodegen generate && open OrbitOne.xcodeproj
 > `build.sh` 会自动使用本机的「OrbitOne Signing」证书，应用身份固定为「bundle id + 证书」，
 > 之后重编译不再掉授权。没生成证书时会退回 ad-hoc，并在构建输出里提示。
 >
+> 发布给别人的产物**不能**用这张自签名证书（别人机器不信任它），
+> `./scripts/release.sh` 会强制走 ad-hoc。
+>
 > 授权状态以 `--doctor` 的输出为准，不要只看系统设置里的勾选。
+
+## 发布
+
+```bash
+VERSION=1.1 BUILD=7 ./scripts/release.sh
+```
+
+产出 `dist/`：`OrbitOne-1.1.dmg`、`OrbitOne-1.1.app.zip`、`SHA256SUMS.txt`（universal 二进制）。
+推 `v1.1` 这样的 tag 会由 `.github/workflows/release.yml` 自动构建并建 Release。
 
 ## 长按没反应？
 

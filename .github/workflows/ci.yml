@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        run: ./build.sh
+
+      - name: 离屏渲染自检
+        run: |
+          ./build/OrbitOne.app/Contents/MacOS/OrbitOne --render /tmp/ring.png 12
+          test -s /tmp/ring.png

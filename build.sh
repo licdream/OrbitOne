@@ -71,14 +71,20 @@ fi
 
 # 优先用固定证书签名：ad-hoc 每次都会变指纹，TCC（辅助功能/自动化）授权会随之失效。
 # 没有证书时退回 ad-hoc，并提示一次性生成。
-SIGN_IDENTITY="$(security find-identity -p codesigning 2>/dev/null | sed -n 's/.*"\(.*\)".*/\1/p' | grep -m1 "OrbitOne Signing" || true)"
-if [ -n "${SIGN_IDENTITY}" ]; then
+# 发布产物要传给陌生人的机器，本机自签名证书在那边不被信任，必须显式置 ad-hoc：
+#   ORBITONE_SIGN_IDENTITY="-" ./build.sh
+if [ -n "${ORBITONE_SIGN_IDENTITY+x}" ]; then
+    SIGN_IDENTITY="${ORBITONE_SIGN_IDENTITY}"
+else
+    SIGN_IDENTITY="$(security find-identity -p codesigning 2>/dev/null | sed -n 's/.*"\(.*\)".*/\1/p' | grep -m1 "OrbitOne Signing" || true)"
+fi
+if [ -n "${SIGN_IDENTITY}" ] && [ "${SIGN_IDENTITY}" != "-" ]; then
     codesign --force --sign "${SIGN_IDENTITY}" --timestamp=none "${BUNDLE}" >/dev/null 2>&1 || true
     echo "签名：${SIGN_IDENTITY}"
 else
     codesign --force --sign - --timestamp=none "${BUNDLE}" >/dev/null 2>&1 || true
     echo "签名：ad-hoc（重新编译会让辅助功能/自动化授权失效）"
-    echo "    建议先跑一次 ./scripts/setup-signing.sh"
+    [ -z "${ORBITONE_SIGN_IDENTITY+x}" ] && echo "    建议先跑一次 ./scripts/setup-signing.sh"
 fi
 
 SIZE="$(du -sh "${BUNDLE}" | cut -f1)"
