@@ -101,6 +101,3 @@
 
 - 技术细节（设计取舍、完整交互、性能数据、项目结构、构建与发布）：[description.md](description.md)
 - 许可证：[MIT License](LICENSE)（可自由使用与商用，保留版权与许可声明）
-
-环形交互概念源自 [Orbit](https://github.com/yuzeguitarist/Orbit)（非商用协议）；
-本项目为独立重写，未包含其源代码，对其署名保留在 [NOTICE](NOTICE)。
