@@ -7,7 +7,7 @@
 #
 # 注意：这个文件不能留在这个仓库里直接生效，要放到名为 homebrew-tap 的仓库
 # （或者任一同名规则的仓库）里，用户才能用 `brew install --cask licdream/tap/orbitone`。
-# 具体步骤见文件头的注释和 README「通过 Homebrew 安装」一节。
+# 具体步骤见文件头的注释和 description.md「发布」一节。
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
