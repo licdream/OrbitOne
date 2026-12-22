@@ -5,7 +5,7 @@
 # 升级发版后重跑 ./scripts/make-cask.sh 更新 version 与 sha256。
 cask "orbitone" do
   version "1.0"
-  sha256 "2d9cac914759335e65a4340755ce773657e835d6eb74a733aaf1a444a9393360"
+  sha256 "320076f4b51683fb1482711d33285e57853107e7307090dc48aadf9d5bec13d5"
 
   url "https://github.com/licdream/OrbitOne/releases/download/v#{version}/OrbitOne-#{version}.dmg"
   name "OrbitOne"
