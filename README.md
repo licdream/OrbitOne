@@ -6,7 +6,8 @@
 
 **长按一个修饰键，就在鼠标旁绽开一圈应用 —— 原生闭环环形应用切换器。**
 
-[![Release](https://img.shields.io/badge/release-v1.0-blue?style=flat-square)](https://github.com/licdream/OrbitOne/releases/latest)
+[![Release](https://img.shields.io/github/v/release/licdream/OrbitOne?style=flat-square&label=release)](https://github.com/licdream/OrbitOne/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/licdream/OrbitOne/total?style=flat-square)](https://github.com/licdream/OrbitOne/releases)
 ![macOS](https://img.shields.io/badge/macOS-14%2B-blue?style=flat-square&logo=apple&logoColor=white)
 [![License](https://img.shields.io/github/license/licdream/OrbitOne?style=flat-square)](LICENSE)
 
