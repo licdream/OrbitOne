@@ -78,7 +78,7 @@
 | 展开动画的主线程耗时 | **0** | 没有动画 |
 | 常驻内存 | **43 MB**（展开后）/ 14 MB（未展开） | 主要由 12 格 × 2 态位图构成，多次展开不增长 |
 
-> `./build.sh && ./build/OrbitOne.app/Contents/MacOS/OrbitOne --bench` 可复现上述数字（Apple Silicon）。
+> `./build.sh --dev && ./build/OrbitOne.app/Contents/MacOS/OrbitOne --bench` 可复现上述数字（Apple Silicon）。
 > 内存与 CPU 用 `libproc` 读取进程 rusage 实测；`top` 显示的数值包含共享库映射，会偏高。
 
 具体做法：
@@ -138,11 +138,16 @@ Sources/
 只依赖 Xcode Command Line Tools：
 
 ```bash
-./build.sh            # 构建 build/OrbitOne.app
+./build.sh            # 构建 build/OrbitOne.app（发布形态，不含调试入口）
+./build.sh --dev      # 开发构建：编入 --render / --bench / --post-key 等调试入口
 ./build.sh --install  # 构建并安装到 /Applications（推荐）
 ./build.sh --run      # 构建并启动
 ./build.sh --universal  # Intel + Apple Silicon 通用二进制
 ```
+
+> 调试入口（`--render` / `--bench` / `--post-key` / `--dump-settings` / `/tmp/orbitone-watch` 等）
+> 只有带 `--dev` 才会编进二进制；默认构建与 `scripts/release.sh` 产出的发布包不含它们，
+> 避免把已经拿到辅助功能授权的二进制暴露成可注入按键的命令行工具。参数可组合：`./build.sh --dev --install`。
 
 > **装在 `build/` 里的 App 在系统设置里不好找。**「辅助功能」的「+」面板默认停在「应用程序」，
 > 而构建产物在 `~/Documents/.../build/` 下。要么用 `--install` 装到 `/Applications`，
@@ -207,6 +212,7 @@ App 在未授权时会每 2 秒自检一次，你在系统设置里勾上后**�
 
 ## 开发工具
 
+除 `--doctor` 外，下面的入口都只在 `--dev` 构建里存在（`./build.sh --dev --install`），发布包不含。
 默认用「应用程序」里的那份（`--install` 之后 `build/` 下的副本会被移除，避免出现两个同 Bundle ID 的 App）：
 
 ```bash

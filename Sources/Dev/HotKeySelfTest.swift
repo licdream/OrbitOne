@@ -20,6 +20,7 @@
 //        OrbitOne --hotkey-test 103 none       注册并测试单按 F11（无修饰键）
 //
 
+#if DEV_TOOLS
 import AppKit
 import Carbon.HIToolbox
 
@@ -154,3 +155,4 @@ final class HotKeyTestDelegate: NSObject, NSApplicationDelegate {
 
     }
 }
+#endif

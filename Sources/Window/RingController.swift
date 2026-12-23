@@ -30,7 +30,13 @@ final class RingController: NSObject, RingSceneDelegate {
     /// 悬停到快捷键扇区后记下的待发送槽位；松手时才真正发送
     private var pendingShortcutSlot: Int?
     /// 开发期：打印悬停判定过程
-    static let traceHover = CommandLine.arguments.contains("--trace-hover")
+    static var traceHover: Bool {
+        #if DEV_TOOLS
+        CommandLine.arguments.contains("--trace-hover")
+        #else
+        false
+        #endif
+    }
 
     /// 进行中的发送数：归零时才把键盘焦点收回环，避免并发时提前抢回
     private var pendingSends = 0

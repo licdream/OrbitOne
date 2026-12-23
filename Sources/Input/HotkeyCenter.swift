@@ -34,7 +34,13 @@ final class HotkeyCenter {
     static let shared = HotkeyCenter()
 
     /// 开发期：打印所有经过监听的按键，用来判断「事件没到」还是「热键没匹配」
-    static let traceKeys = CommandLine.arguments.contains("--trace-keys")
+    static var traceKeys: Bool {
+        #if DEV_TOOLS
+        CommandLine.arguments.contains("--trace-keys")
+        #else
+        false
+        #endif
+    }
 
     /// 设置里录制触发键时置 true：按住组合不该真的把环呼出来
     var isSuspended = false

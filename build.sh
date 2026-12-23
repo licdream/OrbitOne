@@ -4,10 +4,13 @@
 # Created by lichang. Co-authored by DeepSeek.
 #
 # 仅依赖 Xcode Command Line Tools（无需完整 Xcode）：
-#   ./build.sh            构建 .app（当前架构）
+#   ./build.sh             构建 .app（当前架构，发布形态：不含调试入口）
+#   ./build.sh --dev       开发构建：编入 --render / --bench / --post-key 等调试入口
 #   ./build.sh --universal 构建 Intel + Apple Silicon 通用版本
-#   ./build.sh --run      构建后直接启动
-#   ./build.sh --install  构建并安装到 /Applications（推荐：系统设置里能直接找到）
+#   ./build.sh --run       构建后直接启动
+#   ./build.sh --install   构建并安装到 /Applications（推荐：系统设置里能直接找到）
+#
+# 多个参数可组合，例如 ./build.sh --dev --install
 #
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,6 +22,28 @@ SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_VERSION="5"
 MIN_MACOS="14.0"
 
+UNIVERSAL=0
+DEV=0
+RUN_APP=0
+INSTALL=0
+
+for arg in "$@"; do
+    case "${arg}" in
+        --universal) UNIVERSAL=1 ;;
+        --dev) DEV=1 ;;
+        --run) RUN_APP=1 ;;
+        --install) INSTALL=1 ;;
+        -h|--help)
+            sed -n '5,16p' "$0"
+            exit 0
+            ;;
+        *)
+            echo "未知参数：${arg}" >&2
+            exit 2
+            ;;
+    esac
+done
+
 SOURCES=()
 while IFS= read -r file; do
     SOURCES+=("$file")
@@ -29,11 +54,18 @@ if [ ${#SOURCES[@]} -eq 0 ]; then
     exit 1
 fi
 
+# 调试入口（--post-key 等合成按键能力）只在显式 --dev 时编入
+DEV_FLAG=""
+if [ "${DEV}" = "1" ]; then
+    DEV_FLAG="-D DEV_TOOLS"
+fi
+
 compile() {
     local target_arch="$1"
     local output="$2"
     swiftc \
         -O -wmo \
+        ${DEV_FLAG} \
         -swift-version "${SWIFT_VERSION}" \
         -target "${target_arch}-apple-macos${MIN_MACOS}" \
         -sdk "${SDK_PATH}" \
@@ -55,17 +87,19 @@ cp Resources/Info.plist "${BUNDLE}/Contents/Info.plist"
 [ -f Resources/PrivacyInfo.xcprivacy ] && cp Resources/PrivacyInfo.xcprivacy "${BUNDLE}/Contents/Resources/"
 
 HOST_ARCH="$(uname -m)"
+MODE_LABEL="发布形态"
+[ "${DEV}" = "1" ] && MODE_LABEL="开发版（含调试入口，勿分发）"
 
-if [ "${1:-}" = "--universal" ]; then
-    echo "编译 arm64 …"
+if [ "${UNIVERSAL}" = "1" ]; then
+    echo "编译 arm64（${MODE_LABEL}）…"
     compile arm64 "${BUILD_DIR}/${APP_NAME}-arm64"
-    echo "编译 x86_64 …"
+    echo "编译 x86_64（${MODE_LABEL}）…"
     compile x86_64 "${BUILD_DIR}/${APP_NAME}-x86_64"
     lipo -create -output "${BUNDLE}/Contents/MacOS/${APP_NAME}" \
         "${BUILD_DIR}/${APP_NAME}-arm64" "${BUILD_DIR}/${APP_NAME}-x86_64"
     rm -f "${BUILD_DIR}/${APP_NAME}-arm64" "${BUILD_DIR}/${APP_NAME}-x86_64"
 else
-    echo "编译 ${HOST_ARCH} …"
+    echo "编译 ${HOST_ARCH}（${MODE_LABEL}）…"
     compile "${HOST_ARCH}" "${BUNDLE}/Contents/MacOS/${APP_NAME}"
 fi
 
@@ -90,11 +124,11 @@ fi
 SIZE="$(du -sh "${BUNDLE}" | cut -f1)"
 echo "完成 → ${BUNDLE} (${SIZE})"
 
-if [ "${1:-}" = "--run" ] || [ "${2:-}" = "--run" ]; then
+if [ "${RUN_APP}" = "1" ]; then
     open "${BUNDLE}"
 fi
 
-if [ "${1:-}" = "--install" ] || [ "${2:-}" = "--install" ]; then
+if [ "${INSTALL}" = "1" ]; then
     INSTALL_DIR="/Applications"
     if [ ! -w "${INSTALL_DIR}" ]; then
         INSTALL_DIR="${HOME}/Applications"

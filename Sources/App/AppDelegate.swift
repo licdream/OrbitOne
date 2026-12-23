@@ -10,11 +10,19 @@ import AppKit
 import Carbon.HIToolbox
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    /// 开发期开关：跳过长按监听
-    static let tapDisabled = CommandLine.arguments.contains("--no-tap")
+    /// 开发期开关：跳过长按监听（发布版恒为 false，`--no-tap` 只在 --dev 构建生效）
+    static var tapDisabled: Bool {
+        #if DEV_TOOLS
+        CommandLine.arguments.contains("--no-tap")
+        #else
+        false
+        #endif
+    }
 
+    #if DEV_TOOLS
     /// 开发期文件触发器
     private var fileTriggerTimer: Timer?
+    #endif
 
     private var statusItem: NSStatusItem?
     private var settingsObserver: NSObjectProtocol?
@@ -48,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
+        #if DEV_TOOLS
         if CommandLine.arguments.contains("--demo") {
             runDemo()
         }
@@ -62,7 +71,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         runSettingsDumpIfRequested()
         startFileTriggerWatcherIfNeeded()
+        #endif
     }
+
+    #if DEV_TOOLS
 
     /// 开发钩子（仅在存在 `/tmp/orbitone-watch` 时启用）：
     /// 往 `/tmp/orbitone-demo` 写一个槽位号，就模拟一次「展开闭环 + 悬停到该槽位」。
@@ -94,8 +106,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    #endif
+
     func applicationWillTerminate(_ notification: Notification) {
+        #if DEV_TOOLS
         fileTriggerTimer?.invalidate()
+        #endif
         HotkeyCenter.shared.stop()
         permissionTimer?.invalidate()
         if let settingsObserver {
@@ -340,6 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    #if DEV_TOOLS
     /// 开发期：把设置窗口某一栏导出成 PNG
     private func runSettingsDumpIfRequested() {
         let arguments = CommandLine.arguments
@@ -405,4 +422,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
     }
+    #endif
 }

@@ -15,6 +15,10 @@
 # 自签名证书在别人的 Mac 上不受信任，效果比 ad-hoc 更糟（会报「无法验证开发者」）。
 # 想要用户双击就能装、且升级后不用重新授权，唯一出路是 Developer ID + 公证。
 #
+# 硬化运行时（--options runtime）：本 App 需要辅助功能 / 输入监控这类高权限，
+# 没有 hardened runtime 时同用户的进程可以用 DYLD_INSERT_LIBRARIES 注入代码并继承这些权限。
+# 构建不带 --dev：调试入口（--post-key 等）不会进发布包。
+#
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -39,9 +43,14 @@ fi
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "${BUNDLE}/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD}" "${BUNDLE}/Contents/Info.plist"
 
-# 改过 Info.plist 必须重新签名，否则签名与内容不一致，Gatekeeper 直接判损坏
-codesign --force --sign - --timestamp=none "${BUNDLE}" >/dev/null 2>&1
+# 改过 Info.plist 必须重新签名，否则签名与内容不一致，Gatekeeper 直接判损坏。
+# --options runtime 启用硬化运行时；签名后核对它确实在位。
+codesign --force --sign - --options runtime --timestamp=none "${BUNDLE}" >/dev/null 2>&1
 codesign --verify --strict "${BUNDLE}"
+if ! codesign -d --verbose=4 "${BUNDLE}" 2>&1 | grep -q "flags=.*runtime"; then
+    echo "签名缺少 hardened runtime（--options runtime 未生效）" >&2
+    exit 1
+fi
 
 echo "== 校验二进制架构 =="
 lipo -archs "${BUNDLE}/Contents/MacOS/${APP_NAME}"

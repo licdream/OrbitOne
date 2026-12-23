@@ -325,6 +325,8 @@ slot 3 → { shortcut: ⌃⌥3, ... }              // 全局快捷键
 
 ## 9. 开发工具
 
+以下入口只在 `./build.sh --dev` 构建中存在（`-D DEV_TOOLS`）；发布构建与 `scripts/release.sh` 产物会整体编掉，不含这些分支。
+
 | 参数 | 作用 |
 | --- | --- |
 | `--render <path> [count] [--dark]` | 离屏渲染闭环为 PNG，检查视觉 |

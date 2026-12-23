@@ -19,7 +19,8 @@ jobs:
   release:
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      # 固定到 v4.2.2 的 commit，避免 action 标签被改指向
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: 确定版本号
         id: ver

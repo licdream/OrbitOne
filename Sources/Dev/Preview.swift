@@ -10,6 +10,7 @@
 //    --bench                            输出各路渲染的耗时，用来守住性能预算
 //
 
+#if DEV_TOOLS
 import AppKit
 import CoreImage
 
@@ -270,3 +271,4 @@ extension DevPreview {
         }
     }
 }
+#endif

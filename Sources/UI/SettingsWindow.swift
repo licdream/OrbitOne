@@ -85,12 +85,14 @@ final class SectorPane: NSView {
         let settings = Settings.shared
         var previousSelection = selected
 
+        #if DEV_TOOLS
         // 开发期：--select-slot N 用来直接打开某个扇区的编辑面板（截图检查用）
         if let index = CommandLine.arguments.firstIndex(of: "--select-slot"),
            CommandLine.arguments.indices.contains(index + 1),
            let slot = Int(CommandLine.arguments[index + 1]) {
             previousSelection = slot
         }
+        #endif
         items = RingComposer.items(maxItems: settings.maxItems)
 
         emptyLabel.isHidden = !items.isEmpty

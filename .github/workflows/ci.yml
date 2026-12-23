@@ -9,10 +9,12 @@ jobs:
   build:
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      # 固定到 v4.2.2 的 commit，避免 action 标签被改指向
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: 编译
-        run: ./build.sh
+      # --dev：--render 等自检入口只在开发构建里编入
+      - name: 编译（开发构建）
+        run: ./build.sh --dev
 
       - name: 离屏渲染自检
         run: |

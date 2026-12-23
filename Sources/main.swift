@@ -8,6 +8,12 @@
 
 import AppKit
 
+#if DEV_TOOLS
+// 开发期入口（离屏渲染 / 基准 / 合成按键自检 / 设置窗口导出）。
+// 只有 `./build.sh --dev` 会传 -D DEV_TOOLS 把这些分支编进来；
+// 发布构建（release.sh）不含这些入口——否则一个已经拿到辅助功能授权的二进制，
+// 会被本机任意进程用 `--post-key` 之类参数当成注入键盘事件的工具。
+
 let arguments = CommandLine.arguments
 
 // 开发期：离屏渲染 / 性能基准
@@ -53,41 +59,6 @@ if let index = arguments.firstIndex(of: "--post-key") {
     exit(0)
 }
 
-if let index = arguments.firstIndex(of: "--post-key") {
-    _ = NSApplication.shared
-    NSApp.setActivationPolicy(.prohibited)
-    let code = arguments.indices.contains(index + 1) ? (UInt16(arguments[index + 1]) ?? 25) : 25
-    let rawModifiers = arguments.indices.contains(index + 2) ? arguments[index + 2] : "ctrl+opt"
-    guard let mods = HotKeySelfTest.parseModifiers(rawModifiers) else { exit(2) }
-    print("发送 \(rawModifiers) + keyCode \(code)")
-    HotKeySelfTest.post(keyCode: code, flags: HotKeySelfTest.eventFlags(from: mods))
-    RunLoop.main.run(until: Date().addingTimeInterval(1.2))
-    exit(0)
-}
-
-if let index = arguments.firstIndex(of: "--post-flags") {
-    _ = NSApplication.shared
-    NSApp.setActivationPolicy(.prohibited)
-    let raw = arguments.indices.contains(index + 1) ? arguments[index + 1] : "cmd"
-    guard let mods = HotKeySelfTest.parseModifiers(raw) else { exit(2) }
-    let flags = HotKeySelfTest.eventFlags(from: mods)
-    let hold = arguments.indices.contains(index + 2) ? (Double(arguments[index + 2]) ?? 0.9) : 0.9
-    let source = CGEventSource(stateID: .hidSystemState)
-    let modifierKeyCode = HotKeySelfTest.modifierKeyCode(for: mods)
-    let down = CGEvent(keyboardEventSource: source, virtualKey: modifierKeyCode, keyDown: true)
-    down?.type = .flagsChanged
-    down?.flags = flags
-    down?.post(tap: .cghidEventTap)
-    print("按住 \(raw) \(hold)s")
-    RunLoop.main.run(until: Date().addingTimeInterval(hold))
-    let up = CGEvent(keyboardEventSource: source, virtualKey: modifierKeyCode, keyDown: false)
-    up?.type = .flagsChanged
-    up?.flags = []
-    up?.post(tap: .cghidEventTap)
-    RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-    exit(0)
-}
-
 if let index = arguments.firstIndex(of: "--post-flags") {
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.prohibited)
@@ -123,8 +94,10 @@ if let index = arguments.firstIndex(of: "--post-double") {
     RunLoop.main.run(until: Date().addingTimeInterval(1.2))
     exit(0)
 }
+#endif
 
-if arguments.contains("--doctor") {
+// 只读自检，用户排查权限时也会用，发布版保留
+if CommandLine.arguments.contains("--doctor") {
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.prohibited)
     Diagnostics.run()
